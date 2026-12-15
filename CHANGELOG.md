@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.6] - 2026-12-16
+
+### Fixed
+
+- `sniff ci` now uses `npm install` without npm caching when only `package.json` exists.
+  It keeps `npm ci` for lockfiles, including `npm-shrinkwrap.json`, and skips the install for static sites.
+- The generated workflow pins sniff to the generating version and keys the browser cache by package
+  and version. Regenerate an existing workflow with `sniff ci --force` after saving any custom steps.
+
 ## [0.9.5] - 2026-11-17
 
 Pick your agent, and install once for all your projects. No change to how sniff walks, scans or reports.

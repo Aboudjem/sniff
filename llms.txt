@@ -5,7 +5,7 @@
 > reproduce it, a severity, a confidence label and a fix, most with a screenshot.
 > The report opens with a PASS or FAIL verdict and the three findings to fix first. npm package
 > `sniff-qa`, binaries `sniff` and `sniff-qa`. CLI and MCP server. No API key. Node 22 or newer.
-> Apache-2.0. Version 0.9.5, updated 2026-11-17.
+> Apache-2.0. Version 0.9.6, updated 2026-12-16.
 
 A finding without reproduction proof is not a finding. On the planted-bug fixture (21 bugs across all
 12 classes, plus a clean control page) sniff finds 21 of 21 with 0 findings on the clean page.

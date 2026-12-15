@@ -4,7 +4,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "sniff-qa@0.9.5",
+        "sniff-qa@0.9.6",
         "--mcp"
       ],
       "env": {}
