@@ -1,3 +1,5 @@
+import { getVersion } from '../../version.js';
+
 export async function ciCommand(options: {
   output?: string;
   force?: boolean;
@@ -31,7 +33,11 @@ export async function ciCommand(options: {
   }
 
   const packageManager = await detectPackageManager(process.cwd());
-  const packageName = options.packageName ?? 'sniff-qa';
+  const npmFiles = ['npm-shrinkwrap.json', 'package-lock.json', 'package.json'] as const;
+  const npmFile = npmFiles.find(file => existsSync(join(process.cwd(), file))) ?? null;
+  const packageName = !options.packageName || options.packageName === 'sniff-qa'
+    ? `sniff-qa@${getVersion()}`
+    : options.packageName;
 
   const yaml = generateGitHubActionsWorkflow({
     packageName,
@@ -40,6 +46,7 @@ export async function ciCommand(options: {
     timeoutMinutes: 15,
     retentionDays: 30,
     packageManager,
+    npmFile,
   });
 
   await mkdir(dirname(fullPath), { recursive: true });
@@ -49,7 +56,7 @@ export async function ciCommand(options: {
   console.log(`  Package manager: ${packageManager}`);
   console.log(`  Package name: ${packageName}`);
   console.log(`  Triggers: push + PR to main/master`);
-  console.log(`  Caches: Playwright browsers + node_modules`);
+  console.log(`  Caches: Playwright browsers + sniff browser engine`);
   console.log(`\n${pc.dim('The workflow runs')} ${pc.bold('npx ' + packageName + ' --ci')} ${pc.dim('which enables:')}`);
   console.log(`  ${pc.dim('- Headless browser mode')}`);
   console.log(`  ${pc.dim('- JUnit XML output')}`);

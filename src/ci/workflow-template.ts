@@ -1,5 +1,6 @@
 import { access } from 'node:fs/promises';
 import { join } from 'node:path';
+import { getVersion } from '../version.js';
 import type { CIWorkflowOptions } from './types.js';
 
 export function generateGitHubActionsWorkflow(options: CIWorkflowOptions): string {
@@ -10,13 +11,24 @@ export function generateGitHubActionsWorkflow(options: CIWorkflowOptions): strin
     timeoutMinutes,
     retentionDays,
     packageManager,
+    npmFile = 'package-lock.json',
   } = options;
 
   const branchList = branches.map((b) => `'${b}'`).join(', ');
 
-  const installCommand = getInstallCommand(packageManager);
-  const lockfilePattern = getLockfilePattern(packageManager);
-  const cacheType = packageManager === 'pnpm' ? 'pnpm' : packageManager === 'yarn' ? 'yarn' : 'npm';
+  const lockfile = packageManager === 'npm'
+    ? (npmFile === 'package.json' ? null : npmFile)
+    : getLockfilePattern(packageManager);
+  const nodeCache = lockfile ? `
+          cache: '${packageManager}'
+          cache-dependency-path: '${lockfile}'` : '';
+  const cachePackage = packageName === 'sniff-qa' ? `sniff-qa@${getVersion()}` : packageName;
+  const lockHash = lockfile ? `-\${{ hashFiles('${lockfile}') }}` : '';
+  const installCommand = lockfile ? getInstallCommand(packageManager) : 'npm install';
+  const installStep = lockfile || npmFile ? `
+
+      - name: Install dependencies
+        run: ${installCommand}` : '';
 
   let pnpmSetupStep = '';
   if (packageManager === 'pnpm') {
@@ -45,11 +57,7 @@ ${pnpmSetupStep}
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '${nodeVersion}'
-          cache: '${cacheType}'
-
-      - name: Install dependencies
-        run: ${installCommand}
+          node-version: '${nodeVersion}'${nodeCache}${installStep}
 
       - name: Cache Playwright browsers and the sniff browser engine
         id: playwright-cache
@@ -58,7 +66,7 @@ ${pnpmSetupStep}
           path: |
             ~/.cache/ms-playwright
             ~/.cache/sniff-qa
-          key: \${{ runner.os }}-playwright-\${{ hashFiles('${lockfilePattern}') }}
+          key: \${{ runner.os }}-playwright-${cachePackage}${lockHash}
 
       # sniff install downloads the Playwright build sniff uses, so the browser
       # matches it. \`npx playwright install\` could fetch a different version.
@@ -109,33 +117,19 @@ function getInstallCommand(pm: CIWorkflowOptions['packageManager']): string {
   }
 }
 
-function getLockfilePattern(pm: CIWorkflowOptions['packageManager']): string {
-  switch (pm) {
-    case 'pnpm':
-      return 'pnpm-lock.yaml';
-    case 'yarn':
-      return 'yarn.lock';
-    case 'npm':
-    default:
-      return 'package-lock.json';
-  }
+function getLockfilePattern(pm: 'pnpm' | 'yarn'): string {
+  return pm === 'pnpm' ? 'pnpm-lock.yaml' : 'yarn.lock';
 }
 
 export async function detectPackageManager(
   rootDir: string,
 ): Promise<'npm' | 'pnpm' | 'yarn'> {
-  const checks: Array<{ file: string; result: CIWorkflowOptions['packageManager'] }> = [
-    { file: 'pnpm-lock.yaml', result: 'pnpm' },
-    { file: 'yarn.lock', result: 'yarn' },
-    { file: 'package-lock.json', result: 'npm' },
-  ];
-
-  for (const check of checks) {
+  for (const pm of ['pnpm', 'yarn'] as const) {
     try {
-      await access(join(rootDir, check.file));
-      return check.result;
+      await access(join(rootDir, getLockfilePattern(pm)));
+      return pm;
     } catch {
-      // file doesn't exist, continue
+      // No lockfile for this package manager.
     }
   }
 
